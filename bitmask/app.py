@@ -2,6 +2,8 @@ import os
 import random
 from flask import Flask, render_template, request, jsonify
 
+from autotile import AutotileConfig, bitmask_grid
+
 app = Flask(__name__)
 
 def generate_procedural_grid(width=16, height=10, fill_prob=0.45):
@@ -28,21 +30,6 @@ def generate_procedural_grid(width=16, height=10, fill_prob=0.45):
             
     return smoothed
 
-def calculate_bitmask(grid, x, y):
-    height = len(grid)
-    width = len(grid[0])
-    
-    if grid[y][x] == 0:
-        return None
-
-    mask = 0
-    if y > 0 and grid[y - 1][x] == 1: mask |= 1
-    if x < width - 1 and grid[y][x + 1] == 1: mask |= 2
-    if y < height - 1 and grid[y + 1][x] == 1: mask |= 4
-    if x > 0 and grid[y][x - 1] == 1: mask |= 8
-
-    return mask
-
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -55,13 +42,14 @@ def generate():
     # 16x10 tiles at 64x64 fits a standard 1024x640 canvas
     map_w, map_h = 16, 10
     grid = generate_procedural_grid(map_w, map_h)
-    
+    masks = bitmask_grid(grid, AutotileConfig(neighbourhood=4))
+
     level_map = []
     for y in range(map_h):
         row = []
         for x in range(map_w):
             if grid[y][x] == 1:
-                mask = calculate_bitmask(grid, x, y)
+                mask = masks[y][x]
                 tile_info = bitmask_mapping.get(str(mask), None)
                 row.append({"type": "terrain", "mask": mask, "tile": tile_info})
             else:
